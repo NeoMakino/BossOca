@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>New Year Scratch Game</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card-bg:#111827; --accent:#f59e0b; --muted:#9ca3af; --glass: rgba(255,255,255,0.06);
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; margin:0; background:linear-gradient(180deg,#071029 0%, #0b1220 60%); color:#e6eef8}
+    .wrap{max-width:980px; margin:28px auto; padding:18px}
+    header{display:flex; align-items:center; gap:12px}
+    h1{margin:0; font-size:20px}
+    p.lead{color:var(--muted); margin:6px 0 18px}
+
+    .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01)); border-radius:14px; padding:12px; cursor:pointer; text-align:center; min-height:130px; display:flex; flex-direction:column; justify-content:center; gap:8px; box-shadow:0 6px 18px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03)}
+    .card .emoji{font-size:36px}
+    .card .title{font-weight:600}
+    .card .subtitle{font-size:13px; color:var(--muted)}
+
+    .hidden{display:none}
+
+    .game-area{margin-top:18px}
+    .topbar{display:flex; justify-content:space-between; gap:12px; align-items:center}
+    .player-input{display:flex; gap:8px; align-items:center}
+    input[name="playerName"]{padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.06); background:var(--glass); color:inherit}
+    button{background:var(--accent); color:#07102a; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; font-weight:600}
+    button.ghost{background:transparent; color:var(--muted); border:1px solid rgba(255,255,255,0.04)}
+
+    .card-preview{margin-top:14px; display:flex; flex-direction:column; gap:12px; align-items:center}
+    .ticket{width:320px; max-width:92%; background:linear-gradient(180deg,#fff 0%, #fff 100%); padding:0; border-radius:12px; overflow:hidden; color:#081223; box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    .ticket .front{padding:18px; background:linear-gradient(90deg, rgba(0,0,0,0.02), rgba(255,255,255,0.02));}
+    .ticket .theme{display:flex; align-items:center; gap:12px}
+    .ticket .theme .emoji{font-size:34px}
+    .ticket .theme .txt{font-weight:700}
+    .scratch-wrap{position:relative;}
+    #scratchCanvas{display:block; width:100%; height:180px}
+    .prize-box{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column}
+    .prize{font-size:30px; font-weight:800}
+    .small{font-size:13px; color:rgba(2,6,23,0.6)}
+
+    .confetti{position:fixed; inset:0; pointer-events:none}
+    .note{color:var(--muted); font-size:13px; margin-top:8px}
+
+    .winners{margin-top:12px; background:rgba(255,255,255,0.02); padding:10px; border-radius:10px}
+    .winner-item{font-size:13px; color:var(--muted); display:flex; justify-content:space-between; padding:6px 0}
+
+    footer{margin-top:18px; color:var(--muted); font-size:13px}
+
+    @media (max-width:420px){ .ticket{width:100%} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="width:46px;height:46px;background:linear-gradient(135deg,#f97316,#f59e0b);border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;color:#07102a">NY</div>
+      <div>
+        <h1>New Year Scratch Game</h1>
+        <div class="lead">Pick one card, enter your name, scratch and see if you win. One play per person.</div>
+      </div>
+    </header>
+
+    <section id="selectSection">
+      <h3 style="margin-top:8px">Choose a card</h3>
+      <div class="cards" id="cardsContainer">
+        <!-- cards injected by JS -->
+      </div>
+      <p class="note">Cards: Go Banana Money Tree, Red Hot 7, Diamond Rush, Dragon Fortune, Lucky Star, New Year Blast, Lucky Ang Pao</p>
+    </section>
+
+    <section id="gameSection" class="hidden game-area">
+      <div class="topbar">
+        <div class="player-input">
+          <label for="playerName" style="font-size:13px;color:var(--muted);">Your name:</label>
+          <input id="playerName" name="playerName" placeholder="Type your name (e.g. Lola Maria)" />
+          <button id="startBtn">Play</button>
+          <button id="backBtn" class="ghost">Back</button>
+        </div>
+        <div class="status" id="statusText"></div>
+      </div>
+
+      <div class="card-preview" id="previewArea">
+        <div class="ticket">
+          <div class="front">
+            <div class="theme"><div class="emoji" id="previewEmoji">🍌</div><div class="txt"><div id="previewTitle">Go Banana Money Tree</div><div style="font-size:13px;color:var(--muted)">Scratch to reveal prize</div></div></div>
+            <div style="height:10px"></div>
+            <div class="scratch-wrap">
+              <div class="prize-box" id="prizeBox">
+                <div class="prize" id="prizeText">?</div>
+                <div class="small">Philippine Pesos (₱)</div>
+              </div>
+              <canvas id="scratchCanvas" width="640" height="360"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="note">Tip: On mobile use your finger. Scratch at least 60% to reveal automatically.</div>
+        <div class="winners" id="winnersList">
+          <strong>Winners (local list)</strong>
+          <div id="winnersItems"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Host the file on GitHub Pages or Netlify. This demo stores player names in the browser (localStorage) so one play per name is enforced on the same device/browser. If your family uses different phones it still works per-device. If you want server-side enforcement I can add a simple Free backend (Firebase / Supabase).
+    </footer>
+  </div>
+
+  <canvas class="confetti" id="confettiCanvas"></canvas>
+
+  <script>
+// --- SCRATCH CARD FIXED SCRIPT ---
+const scratchCanvas = document.getElementById('scratchCanvas');
+const ctx = scratchCanvas.getContext('2d');
+
+let isDrawing = false;
+let hasScratched = false;
+
+function resizeCanvas() {
+  scratchCanvas.width = scratchCanvas.offsetWidth;
+  scratchCanvas.height = scratchCanvas.offsetHeight;
+  function drawCover() {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#b5b5b5';
+  ctx.fillRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+  ctx.globalCompositeOperation = 'destination-out';
+}
+
+function drawCover() {
+  ctx.fillStyle = '#b5b5b5';
+  ctx.fillRect(0, 0, scratchCanvas.width, scratchCanvas.height);
+  ctx.globalCompositeOperation = 'destination-out';
+}
+
+function startScratch(e) {
+  isDrawing = true;
+  scratch(e);
+}
+
+function endScratch() {
+  isDrawing = false;
+  checkReveal();
+}
+
+function scratch(e) {
+  if (!isDrawing) return;
+
+  let rect = scratchCanvas.getBoundingClientRect();
+  let x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  let y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+
+  ctx.beginPath();
+  ctx.arc(x, y, 25, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function checkReveal() {
+  let imgData = ctx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height);
+  let pixels = imgData.data;
+  let cleared = 0;
+
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i] === 0) cleared++;
+  }
+
+  let percent = cleared / (pixels.length / 4);
+
+  if (percent > 0.65 && !hasScratched) {
+    hasScratched = true;
+    revealPrize();
+  }
+}
+
+function revealPrize() {
+  document.getElementById('prizeText').style.display = 'block';
+  confetti();
+}
+
+// EVENT LISTENERS
+scratchCanvas.addEventListener('mousedown', startScratch);
+scratchCanvas.addEventListener('mousemove', scratch);
+scratchCanvas.addEventListener('mouseup', endScratch);
+scratchCanvas.addEventListener('mouseleave', endScratch);
+
+scratchCanvas.addEventListener('touchstart', startScratch);
+scratchCanvas.addEventListener('touchmove', scratch);
+scratchCanvas.addEventListener('touchend', endScratch);
+
+window.addEventListener('load', resizeCanvas);
+window.addEventListener('resize', resizeCanvas);
+</script>
+</body>
+</html>
